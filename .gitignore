@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Secrets: chỉ commit file mẫu
+.env
+.env.*
+!.env.example
+
+# Thư mục làm việc của agent / công cụ
+.superpowers/
+.claude/
+
+# Log, file tạm, OS, editor
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

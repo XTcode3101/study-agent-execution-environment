@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agent-web</title>
+<style>
+	:root {
+		--bg: #212121; --panel: #171717; --input: #2f2f2f; --border: #3a3a3a;
+		--text: #ececec; --muted: #9b9b9b; --accent: #10a37f; --danger: #ef4444; --user: #303030;
+	}
+	* { box-sizing: border-box; }
+	html, body { height: 100%; margin: 0; }
+	body { background: var(--bg); color: var(--text); font: 15px/1.6 ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
+
+	header { background: var(--panel); border-bottom: 1px solid var(--border); padding: 10px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+	header .brand { font-weight: 600; margin-right: 8px; }
+	header input { background: var(--input); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 13px; outline: none; }
+	header input:focus { border-color: #555; }
+	#f-url { width: 170px; } #f-token { width: 200px; } #f-cwd { width: 220px; }
+	button { font: inherit; cursor: pointer; border: none; border-radius: 8px; }
+	#btn-connect { background: var(--text); color: #111; padding: 7px 14px; font-size: 13px; font-weight: 600; }
+	#btn-connect:disabled { opacity: .5; cursor: default; }
+	#status { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; min-width: 0; }
+	#status .dot { width: 8px; height: 8px; border-radius: 50%; background: #666; flex: none; }
+	#status.ok .dot { background: var(--accent); } #status.err .dot { background: var(--danger); }
+	#status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+	main { flex: 1; overflow-y: auto; }
+	#chat { max-width: 768px; margin: 0 auto; padding: 24px 16px 40px; display: flex; flex-direction: column; gap: 22px; }
+	.empty { text-align: center; color: var(--muted); margin-top: 18vh; }
+	.empty h1 { color: var(--text); font-size: 28px; font-weight: 600; margin: 0 0 8px; }
+	.msg.user { align-self: flex-end; background: var(--user); padding: 10px 16px; border-radius: 20px; max-width: 75%; white-space: pre-wrap; word-wrap: break-word; }
+	.msg.agent { display: flex; flex-direction: column; gap: 10px; }
+	.msg.agent .text { white-space: pre-wrap; word-wrap: break-word; }
+	.msg.agent pre { background: #0d0d0d; border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow-x: auto; font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre; margin: 6px 0; }
+	.msg.agent .error { color: var(--danger); }
+	.cursor::after { content: "▍"; animation: blink 1s steps(1) infinite; color: var(--muted); }
+	@keyframes blink { 50% { opacity: 0; } }
+
+	details.tool { border: 1px solid var(--border); border-radius: 10px; background: #1a1a1a; font-size: 13px; }
+	details.tool summary { cursor: pointer; padding: 8px 12px; color: var(--muted); list-style: none; display: flex; gap: 8px; align-items: center; }
+	details.tool summary::-webkit-details-marker { display: none; }
+	details.tool summary .name { color: var(--text); font-weight: 600; font-family: ui-monospace, Consolas, monospace; }
+	details.tool summary .arg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, Consolas, monospace; }
+	details.tool summary .state { margin-left: auto; flex: none; }
+	details.tool.fail summary .state { color: var(--danger); }
+	details.tool pre { margin: 0 12px 12px; max-height: 320px; overflow: auto; }
+	details.tool .label { margin: 4px 12px; color: var(--muted); font-size: 12px; }
+
+	footer { padding: 0 16px 18px; }
+	.composer { max-width: 768px; margin: 0 auto; background: var(--input); border-radius: 26px; display: flex; align-items: flex-end; padding: 8px 8px 8px 18px; gap: 8px; }
+	.composer textarea { flex: 1; background: transparent; border: none; color: var(--text); font: inherit; resize: none; outline: none; max-height: 200px; padding: 6px 0; }
+	#btn-send { width: 36px; height: 36px; border-radius: 50%; background: var(--text); color: #111; font-size: 16px; flex: none; display: grid; place-items: center; }
+	#btn-send:disabled { opacity: .3; cursor: default; }
+	.hint { text-align: center; color: var(--muted); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+	<span class="brand">agent-web</span>
+	<input id="f-url" placeholder="IP remote (10.0.0.5)" autocomplete="off">
+	<input id="f-token" type="password" placeholder="env-token" autocomplete="off">
+	<input id="f-cwd" placeholder="cwd (/home/user/pi-work)" autocomplete="off">
+	<button id="btn-connect">Kết nối</button>
+	<div id="status"><i class="dot"></i><span>Chưa kết nối</span></div>
+</header>
+
+<main id="scroller">
+	<div id="chat">
+		<div class="empty" id="empty"><h1>Agent trên env remote</h1>Nhập IP, token, cwd rồi bấm Kết nối để bắt đầu.</div>
+	</div>
+</main>
+
+<footer>
+	<div class="composer">
+		<textarea id="input" rows="1" placeholder="Gửi tin cho agent..." disabled></textarea>
+		<button id="btn-send" disabled title="Gửi">➤</button>
+	</div>
+	<div class="hint">Enter để gửi · Shift+Enter xuống dòng · Không lưu lịch sử</div>
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const chat = $("chat"), input = $("input"), sendBtn = $("btn-send"), statusEl = $("status");
+let connected = false, running = false;
+
+// Chỉ nhớ IP và cwd giữa các lần mở trang; token không lưu.
+$("f-url").value = localStorage.getItem("agent-web.url") || "";
+$("f-cwd").value = localStorage.getItem("agent-web.cwd") || "";
+
+function setStatus(kind, text) {
+	statusEl.className = kind;
+	statusEl.querySelector("span").textContent = text;
+	statusEl.title = text;
+}
+
+function refreshControls() {
+	input.disabled = !connected;
+	sendBtn.disabled = !connected || (!running && input.value.trim() === "");
+	sendBtn.textContent = running ? "■" : "➤";
+	sendBtn.title = running ? "Dừng" : "Gửi";
+}
+
+const scrollDown = () => { const s = $("scroller"); s.scrollTop = s.scrollHeight; };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+/** Vẽ chữ: khối ``` thành <pre>, phần còn lại giữ xuống dòng. Dùng textContent nên không chèn được HTML. */
+function renderText(node, text) {
+	node.replaceChildren();
+	text.split(/```[^\n]*\n?/).forEach((part, i) => {
+		if (part === "" && i % 2 === 0) return;
+		node.appendChild(i % 2 ? el("pre", null, part.replace(/\n$/, "")) : el("span", null, part));
+	});
+}
+
+$("btn-connect").onclick = async () => {
+	const body = { url: $("f-url").value, token: $("f-token").value, cwd: $("f-cwd").value };
+	$("btn-connect").disabled = true;
+	setStatus("", "Đang kết nối...");
+	try {
+		const res = await fetch("/api/connect", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+		const data = await res.json();
+		if (!res.ok) throw new Error(data.error || res.statusText);
+		connected = true;
+		localStorage.setItem("agent-web.url", body.url);
+		localStorage.setItem("agent-web.cwd", body.cwd);
+		setStatus("ok", `${data.id} · ${data.cwd}`);
+		chat.replaceChildren(el("div", "empty", null));
+		chat.firstChild.append(el("h1", null, "Sẵn sàng"), `Agent làm việc trong ${data.cwd}`);
+		chat.firstChild.id = "empty";
+		input.focus();
+	} catch (e) {
+		connected = false;
+		setStatus("err", `Lỗi: ${e.message}`);
+	} finally {
+		running = false;
+		$("btn-connect").disabled = false;
+		refreshControls();
+	}
+};
+
+async function send() {
+	const text = input.value.trim();
+	if (!text || running) return;
+	$("empty")?.remove();
+	chat.appendChild(el("div", "msg user", text));
+	input.value = ""; autosize();
+	const agent = el("div", "msg agent");
+	chat.appendChild(agent);
+	running = true; refreshControls();
+
+	let textNode = null, textBuf = "";
+	const tools = new Map();
+	const caret = () => { agent.querySelectorAll(".cursor").forEach((n) => n.classList.remove("cursor")); if (textNode) textNode.classList.add("cursor"); };
+	const handle = (ev) => {
+		if (ev.type === "text") {
+			if (!textNode) { textNode = el("div", "text"); textBuf = ""; agent.appendChild(textNode); }
+			textBuf += ev.delta; renderText(textNode, textBuf);
+		} else if (ev.type === "tool_start") {
+			textNode = null;
+			const d = el("details", "tool");
+			const sum = el("summary");
+			const firstArg = ev.args ? Object.values(ev.args)[0] : "";
+			sum.append(el("span", "name", ev.name), el("span", "arg", typeof firstArg === "string" ? firstArg.split("\n")[0] : ""), el("span", "state", "đang chạy..."));
+			d.append(sum, el("div", "label", "Tham số"), el("pre", null, JSON.stringify(ev.args, null, 2)));
+			agent.appendChild(d); tools.set(ev.id, d);
+		} else if (ev.type === "tool_end") {
+			const d = tools.get(ev.id); if (!d) return;
+			if (ev.isError) d.classList.add("fail");
+			d.querySelector(".state").textContent = ev.isError ? "lỗi" : "xong";
+			d.append(el("div", "label", "Kết quả"), el("pre", null, ev.output || "(trống)"));
+		} else if (ev.type === "error") {
+			agent.appendChild(el("div", "error", `Lỗi: ${ev.message}`));
+		}
+		caret(); scrollDown();
+	};
+
+	try {
+		const res = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
+		if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.error || res.statusText); }
+		const reader = res.body.getReader(), decoder = new TextDecoder();
+		let buf = "";
+		for (;;) {
+			const { value, done } = await reader.read();
+			if (done) break;
+			buf += decoder.decode(value, { stream: true });
+			let i;
+			while ((i = buf.indexOf("\n\n")) >= 0) {
+				const block = buf.slice(0, i); buf = buf.slice(i + 2);
+				if (block.startsWith("data: ")) handle(JSON.parse(block.slice(6)));
+			}
+		}
+	} catch (e) {
+		handle({ type: "error", message: e.message });
+	} finally {
+		textNode = null; caret();
+		if (!agent.childElementCount) agent.appendChild(el("div", "text", "(không có câu trả lời)"));
+		running = false; refreshControls(); input.focus();
+	}
+}
+
+sendBtn.onclick = () => running ? fetch("/api/stop", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }) : send();
+function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 200) + "px"; refreshControls(); }
+input.addEventListener("input", autosize);
+input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+for (const id of ["f-url", "f-token", "f-cwd"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn-connect").click(); });
+refreshControls();
+</script>
+</body>
+</html>

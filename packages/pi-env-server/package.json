@@ -1,0 +1,16 @@
+{
+  "name": "pi-env-server",
+  "version": "0.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "pi-env-server": "src/cli.ts"
+  },
+  "exports": {
+    ".": "./src/server.ts"
+  },
+  "dependencies": {
+    "@earendil-works/pi-env": "1.10.0"
+  }
+}

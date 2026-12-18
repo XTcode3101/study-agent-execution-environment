@@ -1,0 +1,18 @@
+{
+  "name": "agent-env",
+  "description": "Coding tool read/write/edit/bash cho pi-coding-agent chạy trên máy remote qua pi-env, kèm web chat",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "node --test packages/*/test/*.test.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2"
+  }
+}

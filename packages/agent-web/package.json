@@ -1,0 +1,19 @@
+{
+  "name": "agent-web",
+  "version": "0.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@earendil-works/pi-durable": "1.10.0",
+    "pi-env-client": "*",
+    "pi-env-tool": "*"
+  },
+  "devDependencies": {
+    "pi-env-server": "*"
+  },
+  "scripts": {
+    "web": "node --env-file-if-exists=../../.env src/server.ts"
+  }
+}
